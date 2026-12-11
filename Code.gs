@@ -9,7 +9,7 @@ function prepararHoja_(){
  s.setFrozenRows(1);s.setRowHeight(1,42);s.setColumnWidths(1,CABECERAS.length,175);s.setColumnWidth(5,320);s.setColumnWidth(10,240);s.getRange('A2:A').setNumberFormat('dd/mm/yyyy hh:mm:ss');s.getRange('B2:F').setNumberFormat('@');s.getRange('H2:N').setNumberFormat('@');
 }
 function config_(){const p=PropertiesService.getScriptProperties();const c={id:p.getProperty('SHEET_ID'),aviso:p.getProperty('AVISO_PRIVACIDAD')};if(!c.id||!c.aviso||p.getProperty('INSCRIPCIONES_ABIERTAS')!=='SI')throw new Error('Inscripciones no habilitadas.');return c;}
-function doGet(){try{const c=config_(),t=HtmlService.createTemplateFromFile('Formulario');t.aviso=c.aviso;return t.evaluate().setTitle('Camino de Santiago 2027').addMetaTag('viewport','width=device-width, initial-scale=1');}catch(e){return HtmlService.createHtmlOutput('<h1>Inscripciones próximamente</h1>').addMetaTag('viewport','width=device-width, initial-scale=1');}}
+function doGet(e){if(e && e.parameter && e.parameter.bridge==='1' && /^[a-zA-Z0-9-]{15,80}$/.test(e.parameter.token||''))return puente_(e.parameter.token);try{const c=config_(),t=HtmlService.createTemplateFromFile('Formulario');t.aviso=c.aviso;return t.evaluate().setTitle('Camino de Santiago 2027').addMetaTag('viewport','width=device-width, initial-scale=1');}catch(e){return HtmlService.createHtmlOutput('<h1>Inscripciones próximamente</h1>').addMetaTag('viewport','width=device-width, initial-scale=1');}}
 function texto_(v,n){if(typeof v!=='string')return '';const t=v.trim();return t.length<=n?t:'';}
 function celda_(v){return /^[\s]*[=+@\-]/.test(v)?"'"+v:v;}
 function dniValido_(v){return /^[A-Z0-9]{1,30}$/.test(v)&&/\d/.test(v);}
@@ -32,4 +32,18 @@ function prepararHoja() {
   }
   prepararHoja_();
   Logger.log('Hoja Inscripciones preparada correctamente.');
+}
+
+const ORIGEN_WEB = 'https://fraalfavi-oss.github.io';
+
+function puente_(token) {
+  let estado = { abierto: false, aviso: '' };
+  try { const c = config_(); estado = { abierto: true, aviso: c.aviso }; } catch(e) {}
+  const inicial = JSON.stringify({ token, estado, origen: ORIGEN_WEB }).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  const html = '<!doctype html><html><head><meta charset="utf-8"></head><body><script>const cfg=' + inicial + ';' +
+    'const enviar=(tipo,datos)=>window.top.postMessage({canal:"camino2027",token:cfg.token,tipo,...datos},cfg.origen);' +
+    'window.addEventListener("message",e=>{const d=e.data;if(e.source!==window.top||e.origin!==cfg.origen||!d||d.canal!=="camino2027"||d.token!==cfg.token||d.tipo!=="registrar")return;' +
+    'google.script.run.withSuccessHandler(r=>enviar("resultado",{solicitud:d.solicitud,resultado:r})).withFailureHandler(()=>enviar("resultado",{solicitud:d.solicitud,resultado:{ok:false,mensaje:"No se ha podido confirmar la inscripción. Inténtalo nuevamente."}})).registrar(d.datos);});' +
+    'enviar("listo",{estado:cfg.estado});</script></body></html>';
+  return HtmlService.createHtmlOutput(html).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
