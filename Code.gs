@@ -24,3 +24,12 @@ function registrar(datos){
  s.appendRow([new Date(),ref,celda_(nombre),celda_(apellidos),celda_(direccion),celda_(parroquia),edad,dni,celda_(tel),celda_(contacto),celda_(telEmergencia),parroquia?'Si':'No aplica','Si','Recibida']);SpreadsheetApp.flush();return {ok:true,ref};
  }finally{lock.releaseLock();}
 }
+
+// Ejecutar desde el editor antes de abrir las inscripciones.
+function prepararHoja() {
+  if (PropertiesService.getScriptProperties().getProperty('INSCRIPCIONES_ABIERTAS') === 'SI') {
+    throw new Error('Cierra las inscripciones antes de preparar la hoja.');
+  }
+  prepararHoja_();
+  Logger.log('Hoja Inscripciones preparada correctamente.');
+}
